@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>局域网传输</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: #0f1220;
+    color: #e8eaf2;
+    min-height: 100vh;
+    padding: 24px 16px 60px;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  header h1 { font-size: 22px; font-weight: 600; }
+  header .dot { width: 10px; height: 10px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+  header input {
+    margin-left: auto; background: #1b2033; border: 1px solid #2c3350; color: #e8eaf2;
+    border-radius: 8px; padding: 6px 10px; font-size: 13px; width: 140px; outline: none;
+  }
+  header input:focus { border-color: #6366f1; }
+
+  .card {
+    background: #171b2e; border: 1px solid #262c47; border-radius: 14px;
+    padding: 18px; margin-bottom: 18px;
+  }
+  .card h2 { font-size: 15px; font-weight: 600; color: #aab2d0; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .card h2 .n { font-size: 12px; color: #6b7399; font-weight: 400; }
+
+  /* 拖拽区 */
+  #dropzone {
+    border: 2px dashed #3a4270; border-radius: 12px; padding: 38px 16px;
+    text-align: center; cursor: pointer; transition: all .18s ease;
+    color: #8890b8; user-select: none;
+  }
+  #dropzone .icon { font-size: 34px; margin-bottom: 8px; }
+  #dropzone .main { font-size: 15px; color: #cdd3ec; margin-bottom: 4px; }
+  #dropzone .sub { font-size: 12px; }
+  #dropzone.hover { border-color: #6366f1; background: rgba(99,102,241,.08); transform: scale(1.008); }
+  #dropzone.hover .icon { animation: bounce .6s infinite alternate; }
+  @keyframes bounce { to { transform: translateY(-6px); } }
+
+  /* 上传进度 */
+  #progressArea { margin-top: 12px; }
+  .prog { margin-bottom: 10px; }
+  .prog .row { display: flex; justify-content: space-between; font-size: 12px; color: #aab2d0; margin-bottom: 4px; }
+  .prog .bar { height: 6px; background: #232946; border-radius: 3px; overflow: hidden; }
+  .prog .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#6366f1,#8b5cf6); border-radius: 3px; transition: width .15s; }
+  .prog.done .bar i { background: #4ade80; }
+  .prog.fail .bar i { background: #f87171; }
+
+  /* 列表通用 */
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .item {
+    display: flex; align-items: center; gap: 10px;
+    background: #1d2238; border: 1px solid #2a3052; border-radius: 10px; padding: 10px 12px;
+  }
+  .item .icon { font-size: 20px; flex-shrink: 0; }
+  .item .body { flex: 1; min-width: 0; }
+  .item .t1 { font-size: 13px; color: #e8eaf2; word-break: break-all; }
+  .item .t2 { font-size: 11px; color: #6b7399; margin-top: 2px; }
+  .btn {
+    flex-shrink: 0; background: #262c47; color: #cdd3ec; border: none; border-radius: 7px;
+    padding: 6px 12px; font-size: 12px; cursor: pointer; transition: background .15s;
+  }
+  .btn:hover { background: #343c66; }
+  .btn.danger:hover { background: #7f1d1d; color: #fecaca; }
+  .empty { text-align: center; color: #555d85; font-size: 13px; padding: 18px 0; }
+
+  /* 文本剪贴板 */
+  #textSend { display: flex; gap: 10px; margin-bottom: 12px; }
+  #textSend textarea {
+    flex: 1; background: #1d2238; border: 1px solid #2a3052; color: #e8eaf2;
+    border-radius: 10px; padding: 10px 12px; font-size: 13px; font-family: inherit;
+    resize: vertical; min-height: 66px; outline: none;
+  }
+  #textSend textarea:focus { border-color: #6366f1; }
+  #textSend .send {
+    align-self: flex-end; background: #6366f1; color: #fff; border: none; border-radius: 10px;
+    padding: 10px 18px; font-size: 14px; cursor: pointer;
+  }
+  #textSend .send:hover { background: #4f52e5; }
+  /* 剪贴板：文本独占一块，方便鼠标自由拖选 */
+  .clip { display: block; padding: 10px 14px; }
+  .clip .clip-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
+  .clip .clip-head .icon { font-size: 14px; }
+  .clip .clip-head .who { color: #aab2d0; flex: 1; }
+  .clip .clip-head .time { color: #6b7399; }
+  .clip .clip-body {
+    margin: 6px 0;
+    padding: 10px 12px;
+    background: #1b2033;
+    border: 1px solid #2a3052;
+    border-radius: 8px;
+  }
+  .clip .clip-text {
+    display: block;
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    resize: none;
+    padding: 0;
+    margin: 0;
+    font-family: Consolas, "Cascadia Mono", Menlo, monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #e8eaf2;
+    word-break: break-word;
+    cursor: text;
+    overflow: hidden;
+  }
+  .clip .clip-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(80px);
+    background: #4ade80; color: #052e16; padding: 10px 22px; border-radius: 10px;
+    font-size: 14px; font-weight: 600; opacity: 0; transition: all .25s; pointer-events: none;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  footer { text-align: center; color: #454c75; font-size: 12px; margin-top: 26px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="dot"></span>
+    <h1>局域网传输</h1>
+    <input id="nickname" placeholder="我的名字" maxlength="12" title="发送文本时显示的名字">
+  </header>
+
+  <!-- 文件区 -->
+  <div class="card">
+    <h2>📁 文件 <span class="n" id="fileCount"></span></h2>
+    <div id="dropzone">
+      <div class="icon">📤</div>
+      <div class="main">把文件拖到这里，或点击选择</div>
+      <div class="sub">支持多文件 · 直接粘贴截图也可以 · 其他设备可下载</div>
+    </div>
+    <input type="file" id="fileInput" multiple hidden>
+    <div id="progressArea"></div>
+    <div class="list" id="fileList" style="margin-top:14px"></div>
+  </div>
+
+  <!-- 文本区 -->
+  <div class="card">
+    <h2>📋 剪贴板 <span class="n">各设备共享，自动同步</span></h2>
+    <div id="textSend">
+      <textarea id="textInput" placeholder="输入要发送给其他设备的文字…（Ctrl+Enter 发送）"></textarea>
+      <button class="send" id="sendBtn">发送</button>
+    </div>
+    <div class="list" id="textList"></div>
+  </div>
+
+  <footer id="addr"></footer>
+</div>
+<div id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+
+/* ---------- 工具 ---------- */
+function esc(s) {  // 防 XSS：所有用户内容渲染前都过这里
+  return s.replace(/[&<>"']/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtSize(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n/1024).toFixed(1) + ' KB';
+  if (n < 1073741824) return (n/1048576).toFixed(1) + ' MB';
+  return (n/1073741824).toFixed(2) + ' GB';
+}
+function fileIcon(name) {
+  const ext = name.split('.').pop().toLowerCase();
+  const map = {png:'🖼️',jpg:'🖼️',jpeg:'🖼️',gif:'🖼️',webp:'🖼️',bmp:'🖼️',
+    mp4:'🎬',mkv:'🎬',mov:'🎬',avi:'🎬',mp3:'🎵',wav:'🎵',flac:'🎵',
+    pdf:'📕',doc:'📄',docx:'📄',xls:'📊',xlsx:'📊',ppt:'📊',pptx:'📊',
+    txt:'📝',md:'📝',zip:'🗜️','7z':'🗜️',rar:'🗜️',apk:'📦',exe:'⚙️'};
+  return map[ext] || '📄';
+}
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+/* ---------- 昵称（存在浏览器 localStorage） ---------- */
+const nickEl = $('#nickname');
+nickEl.value = localStorage.getItem('nickname') || '';
+nickEl.addEventListener('change', () => localStorage.setItem('nickname', nickEl.value.trim()));
+const who = () => nickEl.value.trim() || '某人';
+
+/* ---------- 文件列表 ---------- */
+let filesCache = [];
+async function refreshFiles() {
+  try {
+    const r = await fetch('/api/files');
+    const d = await r.json();
+    const box = $('#fileList');
+    filesCache = d.files;
+    $('#fileCount').textContent = d.files.length ? `共 ${d.files.length} 个` : '';
+    if (!d.files.length) {
+      box.innerHTML = '<div class="empty">还没有文件，拖一个进来试试</div>';
+      return;
+    }
+    box.innerHTML = d.files.map((f, i) => `
+      <div class="item">
+        <div class="icon">${fileIcon(f.name)}</div>
+        <div class="body">
+          <div class="t1">${esc(f.name)}</div>
+          <div class="t2">${fmtSize(f.size)} · ${esc(f.mtime)}</div>
+        </div>
+        <button class="btn" onclick="downloadFile(${i})">下载</button>
+        <button class="btn danger" onclick="delFile(${i})">删除</button>
+      </div>`).join('');
+  } catch (e) { /* 服务器断了就静默，下轮再试 */ }
+}
+
+function downloadFile(i) {
+  location.href = '/files/' + encodeURIComponent(filesCache[i].name);
+}
+
+async function delFile(i) {
+  const name = filesCache[i].name;
+  if (!confirm('删除 ' + name + ' ？')) return;
+  await fetch('/api/files?name=' + encodeURIComponent(name), { method: 'DELETE' });
+  refreshFiles();
+}
+
+/* ---------- 文本列表 ---------- */
+let textsCache = [];
+let lastTextSig = '';  // 上次渲染的文本签名，没变就不碰 DOM
+async function refreshTexts() {
+  try {
+    const r = await fetch('/api/text');
+    const d = await r.json();
+    const box = $('#textList');
+    textsCache = d.texts;
+    // id + 文本长度做签名，数据完全没变就直接返回，避免每3秒重建导致滚动条跳动
+    const sig = d.texts.map(t => t.id + ':' + t.text.length).join('|');
+    if (sig === lastTextSig) return;
+    lastTextSig = sig;
+
+    const sy = window.scrollY;  // 记住当前滚动位置，重建后恢复
+    if (!d.texts.length) {
+      box.innerHTML = '<div class="empty">剪贴板还是空的，发一条试试</div>';
+      window.scrollTo(0, sy);
+      return;
+    }
+    box.innerHTML = '';
+    d.texts.forEach((t, i) => {
+      const item = document.createElement('div');
+      item.className = 'item clip';
+      item.innerHTML = `
+        <div class="clip-head">
+          <span class="icon">💬</span>
+          <span class="who"></span>
+          <span class="time"></span>
+        </div>
+        <div class="clip-body">
+          <textarea class="clip-text" readonly spellcheck="false" rows="1"></textarea>
+        </div>
+        <div class="clip-actions">
+          <button class="btn" onclick="copyText(this, ${i})">复制</button>
+          <button class="btn danger" onclick="delText(${i})">删</button>
+        </div>`;
+      item.querySelector('.who').textContent = t.device;
+      item.querySelector('.time').textContent = t.time;
+      const ta = item.querySelector('.clip-text');
+      ta.value = t.text;                 // 纯文本赋值，绝不渲染
+      box.appendChild(item);             // 先插入 DOM，scrollHeight 才有有效值
+      ta.style.height = 'auto';
+      ta.style.height = ta.scrollHeight + 'px';  // 自动撑高，无滚动条
+    });
+    window.scrollTo(0, sy);              // 恢复滚动位置，页面不跳
+  } catch (e) {}
+}
+
+async function delText(i) {
+  await fetch('/api/text?id=' + encodeURIComponent(textsCache[i].id), { method: 'DELETE' });
+  refreshTexts();
+}
+
+async function copyText(btn, i) {
+  const text = textsCache[i].text;
+  let ok = false;
+  // 优先用 clipboard API（仅 https / localhost 等安全上下文可用）
+  if (navigator.clipboard && window.isSecureContext) {
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
+  }
+  // http://192.168.x.x 不是安全上下文 → 老 execCommand 兜底
+  if (!ok) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    // 1px 透明元素放在视口内，focus 不会触发页面滚动
+    ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;' +
+      'padding:0;border:0;margin:0;opacity:0;pointer-events:none';
+    document.body.appendChild(ta);
+    const sx = window.scrollX, sy = window.scrollY;  // 记住当前滚动位置
+    ta.focus();
+    ta.setSelectionRange(0, text.length);             // 代替 select()，更可控
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    window.scrollTo(sx, sy);                          // 恢复滚动位置
+  }
+  if (ok) {
+    const old = btn.textContent;
+    btn.textContent = '✓ 已复制';
+    setTimeout(() => btn.textContent = old, 1200);
+  } else {
+    toast('复制失败，请手动长按/选中文字复制');
+  }
+}
+
+/* ---------- 发送文本 ---------- */
+async function sendText() {
+  const el = $('#textInput');
+  const text = el.value.trim();
+  if (!text) return;
+  const r = await fetch('/api/text', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, device: who() })
+  });
+  if (r.ok) { el.value = ''; refreshTexts(); }
+  else toast('发送失败');
+}
+$('#sendBtn').onclick = sendText;
+$('#textInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendText();
+});
+
+/* ---------- 上传（XHR 才有上传进度） ---------- */
+function uploadFile(file) {
+  return new Promise(resolve => {
+    const zone = document.createElement('div');
+    zone.className = 'prog';
+    zone.innerHTML = `
+      <div class="row"><span>${esc(file.name)}</span><span class="pct">0%</span></div>
+      <div class="bar"><i></i></div>`;
+    $('#progressArea').appendChild(zone);
+    const bar = zone.querySelector('i'), pct = zone.querySelector('.pct');
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/upload');
+    // 文件名放请求头（encodeURIComponent 编码，服务端解码）
+    xhr.setRequestHeader('X-Filename', encodeURIComponent(file.name));
+    xhr.upload.onprogress = e => {
+      if (e.lengthComputable) {
+        const p = Math.round(e.loaded / e.total * 100);
+        bar.style.width = p + '%'; pct.textContent = p + '%';
+      }
+    };
+    xhr.onload = () => {
+      const ok = xhr.status === 200;
+      zone.classList.add(ok ? 'done' : 'fail');
+      bar.style.width = '100%';
+      pct.textContent = ok ? '完成' : '失败';
+      setTimeout(() => zone.remove(), 2000);
+      resolve(ok);
+    };
+    xhr.onerror = () => {
+      zone.classList.add('fail'); pct.textContent = '网络错误';
+      setTimeout(() => zone.remove(), 2000);
+      resolve(false);
+    };
+    xhr.send(file);  // File 对象直接当 body，就是原始二进制
+  });
+}
+
+async function uploadAll(files) {
+  for (const f of files) {
+    const ok = await uploadFile(f);
+    if (ok) toast(f.name + ' 已发送');
+  }
+  refreshFiles();
+}
+
+/* ---------- 拖拽 & 点击 & 粘贴 ---------- */
+const dz = $('#dropzone'), fi = $('#fileInput');
+dz.addEventListener('click', () => fi.click());
+fi.addEventListener('change', () => { uploadAll([...fi.files]); fi.value = ''; });
+['dragenter', 'dragover'].forEach(ev =>
+  dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('hover'); }));
+['dragleave', 'drop'].forEach(ev =>
+  dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('hover'); }));
+dz.addEventListener('drop', e => {
+  const files = [...e.dataTransfer.files];
+  if (files.length) uploadAll(files);
+});
+// 直接 Ctrl+V 粘贴截图 → 当文件上传
+document.addEventListener('paste', e => {
+  if (e.clipboardData && e.clipboardData.files.length) {
+    e.preventDefault();
+    const files = [...e.clipboardData.files].map((f, i) => {
+      if (!f.name || f.name === 'image.png') {
+        const ext = (f.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+        const d = new Date(), pad = n => String(n).padStart(2, '0');
+        return new File([f], `截图${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}-${i}.${ext}`, { type: f.type });
+      }
+      return f;
+    });
+    uploadAll(files);
+  }
+});
+
+/* ---------- 轮询同步（每 3 秒，多设备共享的关键） ---------- */
+refreshFiles(); refreshTexts();
+setInterval(() => { refreshFiles(); refreshTexts(); }, 3000);
+$('#addr').textContent = 'LAN Share · ' + location.host;
+</script>
+</body>
+</html>

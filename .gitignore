@@ -1,0 +1,72 @@
+# ===== 运行时数据 =====
+# 上传的文件（大文件、个人文件，不入库）
+uploads/*
+!uploads/.gitkeep
+
+# 文本剪贴板（个人数据，不入库）
+data/texts.json
+
+# 备份文件夹（不相关的项目备份，不入库）
+备份/
+
+# ===== 图片文件 =====
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.svg
+*.ico
+*.webp
+*.bmp
+*.tiff
+
+# ===== 数据文件 =====
+*.json
+*.csv
+*.xml
+*.sqlite
+*.sqlite3
+*.db
+
+# ===== 视频文件 =====
+*.mp4
+*.avi
+*.mkv
+*.mov
+*.wmv
+*.flv
+*.webm
+*.m4v
+*.mpg
+*.mpeg
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+env/
+
+# ===== 环境变量 / 密钥 =====
+.env
+.env.local
+*.key
+
+# ===== 系统 / 编辑器 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ===== 日志 =====
+*.log
+logs/
