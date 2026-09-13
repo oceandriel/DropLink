@@ -121,6 +121,18 @@ def delete_text(tid):
         conn.commit()
 
 
+def _clean_ip(ip):
+    """把 IPv6 地址清理成人类可读的形式：
+    - ::ffff:x.x.x.x → x.x.x.x（IPv4-mapped）
+    - ::1 → 127.0.0.1（IPv6 本机回环）
+    - 其他 IPv6 原样返回（但加方括号以便区分）"""
+    if ip.startswith("::ffff:"):
+        return ip[7:]
+    if ip == "::1":
+        return "127.0.0.1"
+    return ip
+
+
 def safe_filename(name):
     """只保留文件名本身，替换非法字符，防路径穿越（如 ../../evil.txt）"""
     name = os.path.basename((name or "").strip().replace("\\", "/"))
@@ -309,7 +321,7 @@ class Handler(BaseHTTPRequestHandler):
             if not text:
                 return self._error(400, "内容为空")
             # 使用真实客户端 IP；如果用户填了昵称，就显示「昵称 (IP)」，否则只显示 IP
-            client_ip = self.client_address[0]
+            client_ip = _clean_ip(self.client_address[0])
             nick = str(data.get("device", "")).strip()[:20]
             if nick and nick != "某人" and nick != "未知设备":
                 device = "%s (%s)" % (nick, client_ip)
@@ -356,7 +368,11 @@ class Handler(BaseHTTPRequestHandler):
         pass  # 上传/文本已有专门日志，静态资源和轮询静默
 
     def log_error(self, fmt, *args):
-        print("[错误] %s - %s" % (self.address_string(), fmt % args))
+        print("[错误] %s - %s" % (_clean_ip(self.client_address[0]), fmt % args))
+
+    def address_string(self):
+        """让 BaseHTTPRequestHandler.address_string() 返回清理后的 IP"""
+        return _clean_ip(self.client_address[0])
 
 
 # ---------------- 启动 ----------------
