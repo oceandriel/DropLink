@@ -45,9 +45,7 @@ _conn = None              # 全局 SQLite 连接，首次调用 _db_conn() 时�
 # ---------------- SQLite 存储工具 ----------------
 
 def _db_conn():
-    """获取全局 SQLite 连接（懒加载）。
-    首次调用时：建表 → 若旧 texts.json 存在则把 JSON 数据导入 SQLite。
-    之后直接返回已创建的连接。"""
+    """获取全局 SQLite 连接（懒加载）。首次调用时建表，之后直接返回已创建的连接。"""
     global _conn
     if _conn is not None:
         return _conn
@@ -63,37 +61,7 @@ def _db_conn():
         )
     """)
     _conn.commit()
-    _migrate_from_json()
     return _conn
-
-
-def _migrate_from_json():
-    """一次性数据迁移：如果旧的 data/texts.json 存在且 SQLite 表为空，
-    就把 JSON 里的历史文本导入 SQLite。迁移后 JSON 文件保留作为备份。"""
-    json_path = os.path.join(DATA_DIR, "texts.json")
-    if not os.path.exists(json_path):
-        return
-    conn = _conn
-    # 只在表为空时迁移，避免重复导入
-    cur = conn.execute("SELECT COUNT(*) FROM texts")
-    if cur.fetchone()[0] > 0:
-        return
-    try:
-        with open(json_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        return
-    if not isinstance(data, list):
-        return
-    for item in data:
-        if not isinstance(item, dict):
-            continue
-        conn.execute(
-            "INSERT OR IGNORE INTO texts (id, text, device, time) VALUES (?, ?, ?, ?)",
-            (str(item.get("id", "")), str(item.get("text", "")),
-             str(item.get("device", "")), str(item.get("time", "")))
-        )
-    conn.commit()
 
 
 def load_texts():
