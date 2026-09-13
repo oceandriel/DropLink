@@ -5,18 +5,19 @@
 用法:
     python server.py
 然后同一局域网（WiFi）下的手机/电脑浏览器访问:
-    http://<本机IP>:8090
+    http://<本机IP>:443
 
 设计要点:
   1. 文件上传走「原始二进制 body + X-Filename 头」，
      避开 Python 3.13 已移除的 cgi 模块，也不需要解析 multipart。
-  2. 文本走 JSON 存 data/texts.json，相当于一个局域网共享剪贴板。
+  2. 文本走 SQLite 存 data/texts.db，相当于一个局域网共享剪贴板。
   3. 前端 3 秒轮询一次文件列表和文本列表，多端自动同步。
 """
 import json
 import os
 import re
 import socket
+import sqlite3
 import sys
 import threading
 import time
@@ -24,32 +25,100 @@ import urllib.parse
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-PORT = 8090
+PORT = 443
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")          # 收到的文件都存这里
 DATA_DIR = os.path.join(BASE_DIR, "data")
-TEXT_DB = os.path.join(DATA_DIR, "texts.json")          # 文本剪贴板存这里
+TEXT_DB = os.path.join(DATA_DIR, "texts.db")            # 文本剪贴板存这里
 MAX_TEXTS = 100                                         # 最多保留多少条文本
 MAX_FILE_SIZE = 2 * 1024 ** 3                           # 单文件上限 2GB
 MAX_TEXT_SIZE = 1024 * 1024                             # 单条文本上限 1MB
 
-_lock = threading.Lock()  # texts.json 读写锁（多线程服务器并发写保护）
+_lock = threading.Lock()  # sqlite 读写锁（多线程服务器并发写保护）
+_conn = None              # 全局连接，check_same_thread=False + _lock 保护
 
 
 # ---------------- 存储工具 ----------------
 
-def load_texts():
+def _db_conn():
+    """获取全局 SQLite 连接，首次调用时建表并从旧的 texts.json 迁移数据"""
+    global _conn
+    if _conn is not None:
+        return _conn
+    _conn = sqlite3.connect(TEXT_DB, check_same_thread=False)
+    _conn.execute("""
+        CREATE TABLE IF NOT EXISTS texts (
+            id TEXT PRIMARY KEY,
+            text TEXT NOT NULL,
+            device TEXT,
+            time TEXT
+        )
+    """)
+    _conn.commit()
+    _migrate_from_json()
+    return _conn
+
+
+def _migrate_from_json():
+    """如果存在旧的 data/texts.json 且表为空，则把 JSON 数据导入 SQLite"""
+    json_path = os.path.join(DATA_DIR, "texts.json")
+    if not os.path.exists(json_path):
+        return
+    conn = _conn
+    cur = conn.execute("SELECT COUNT(*) FROM texts")
+    if cur.fetchone()[0] > 0:
+        return
     try:
-        with open(TEXT_DB, "r", encoding="utf-8") as f:
+        with open(json_path, "r", encoding="utf-8") as f:
             data = json.load(f)
-        return data if isinstance(data, list) else []
     except (OSError, ValueError):
-        return []
+        return
+    if not isinstance(data, list):
+        return
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        conn.execute(
+            "INSERT OR IGNORE INTO texts (id, text, device, time) VALUES (?, ?, ?, ?)",
+            (str(item.get("id", "")), str(item.get("text", "")),
+             str(item.get("device", "")), str(item.get("time", "")))
+        )
+    conn.commit()
 
 
-def save_texts(texts):
-    with open(TEXT_DB, "w", encoding="utf-8") as f:
-        json.dump(texts, f, ensure_ascii=False, indent=1)
+def load_texts():
+    """读取文本，按时间倒序（新的在前），最多 MAX_TEXTS 条"""
+    with _lock:
+        cur = _db_conn().execute(
+            "SELECT id, text, device, time FROM texts ORDER BY id DESC LIMIT ?",
+            (MAX_TEXTS,)
+        )
+        rows = cur.fetchall()
+    return [{"id": r[0], "text": r[1], "device": r[2], "time": r[3]} for r in rows]
+
+
+def add_text(entry):
+    """插入一条文本，并裁剪到只保留最近 MAX_TEXTS 条"""
+    with _lock:
+        conn = _db_conn()
+        conn.execute(
+            "INSERT INTO texts (id, text, device, time) VALUES (?, ?, ?, ?)",
+            (entry["id"], entry["text"], entry["device"], entry["time"])
+        )
+        conn.execute(
+            "DELETE FROM texts WHERE id NOT IN "
+            "(SELECT id FROM texts ORDER BY id DESC LIMIT ?)",
+            (MAX_TEXTS,)
+        )
+        conn.commit()
+
+
+def delete_text(tid):
+    """按 id 删除一条文本"""
+    with _lock:
+        conn = _db_conn()
+        conn.execute("DELETE FROM texts WHERE id = ?", (tid,))
+        conn.commit()
 
 
 def safe_filename(name):
@@ -252,10 +321,7 @@ class Handler(BaseHTTPRequestHandler):
                 "device": device,
                 "time": datetime.now().strftime("%m-%d %H:%M:%S"),
             }
-            with _lock:
-                texts = load_texts()
-                texts.insert(0, entry)          # 最新的排前面
-                save_texts(texts[:MAX_TEXTS])   # 只保留最近 100 条
+            add_text(entry)
             print("[文本] %s: %s" % (device, text[:30]))
             self._json({"ok": True, "entry": entry})
 
@@ -278,9 +344,7 @@ class Handler(BaseHTTPRequestHandler):
 
         elif parsed.path == "/api/text":
             tid = q.get("id", "")
-            with _lock:
-                texts = [t for t in load_texts() if t.get("id") != tid]
-                save_texts(texts)
+            delete_text(tid)
             self._json({"ok": True})
 
         else:
@@ -298,44 +362,95 @@ class Handler(BaseHTTPRequestHandler):
 # ---------------- 启动 ----------------
 
 def lan_ips():
-    """列出本机所有局域网 IPv4，方便知道手机该访问哪个地址"""
-    ips = set()
+    """列出本机所有可用 IP（IPv4 + IPv6），方便知道该访问哪个地址"""
+    ipv4 = set()
+    ipv6 = set()
+    # IPv4 地址
     try:
         for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
             ip = info[4][0]
             if not ip.startswith("127."):
-                ips.add(ip)
+                ipv4.add(ip)
     except OSError:
         pass
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("8.8.8.8", 80))  # 不会真发包，只是让系统选默认路由的网卡
-        ips.add(s.getsockname()[0])
+        s.connect(("8.8.8.8", 80))
+        ipv4.add(s.getsockname()[0])
         s.close()
     except OSError:
         pass
-    return sorted(ips)
+    # IPv6 地址（排除回环和链路本地 fe80::）
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET6):
+            ip = info[4][0]
+            if not ip.startswith("::1") and not ip.startswith("fe80:"):
+                ipv6.add(ip)
+    except OSError:
+        pass
+    # 获取公网 IPv6（如果有）
+    try:
+        s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+        s.connect(("2001:4860:4860::8888", 80))  # Google DNS6
+        ip = s.getsockname()[0]
+        if not ip.startswith("fe80:"):
+            ipv6.add(ip)
+        s.close()
+    except OSError:
+        pass
+    return sorted(ipv4), sorted(ipv6)
+
+
+def _url_host(ip):
+    """IPv6 地址需要方括号才能放进 URL"""
+    return "[%s]" % ip if ":" in ip else ip
 
 
 def main():
     os.makedirs(UPLOAD_DIR, exist_ok=True)
     os.makedirs(DATA_DIR, exist_ok=True)
     try:
-        sys.stdout.reconfigure(encoding="utf-8")  # Windows 控制台中文不乱码
+        sys.stdout.reconfigure(encoding="utf-8")
     except Exception:
         pass
 
-    server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    # 优先尝试 IPv6 双栈监听（:: 同时覆盖 IPv4+IPv6），失败则回退纯 IPv4
+    server = None
+    try:
+        class DualStackServer(ThreadingHTTPServer):
+            address_family = socket.AF_INET6
+            allow_reuse_address = True
+            def server_bind(self):
+                # 关闭 IPV6_V6ONLY 让 :: 同时接受 IPv4 连接（双栈）
+                self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+                ThreadingHTTPServer.server_bind(self)
+        server = DualStackServer(("::", PORT), Handler)
+    except OSError:
+        try:
+            server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+        except OSError as e:
+            print("启动失败: %s" % e)
+            sys.exit(1)
 
     print("=" * 46)
     print("  局域网文件传输 + 文本剪贴板 已启动")
     print("=" * 46)
-    ips = lan_ips() or ["127.0.0.1"]
-    for ip in ips:
-        print("  http://%s:%d" % (ip, PORT))
+    ips4, ips6 = lan_ips()
+    all_urls = []
+    for ip in ips4:
+        all_urls.append("  http://%s:%d" % (_url_host(ip), PORT))
+    for ip in ips6:
+        all_urls.append("  http://%s:%d" % (_url_host(ip), PORT))
+    if not all_urls:
+        all_urls = ["  http://127.0.0.1:%d" % PORT]
+    for u in all_urls:
+        print(u)
+    if ips6:
+        print("-" * 46)
+        print("  IPv6 地址已显示 [] 括号格式")
     print("-" * 46)
     print("  同一 WiFi 下的设备浏览器打开上面任意地址即可")
-    print("  收到的文件在 uploads/ ，文本在 data/texts.json")
+    print("  收到的文件在 uploads/ ，文本在 data/texts.db")
     print("  Ctrl+C 停止服务")
     print("=" * 46)
     try:
