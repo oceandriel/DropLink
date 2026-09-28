@@ -1,0 +1,11 @@
+services:
+  lanshare:
+    image: python:3.12-slim
+    container_name: lanshare
+    working_dir: /app
+    volumes:
+      - .:/app
+    ports:
+      - "443:443"
+    command: python server.py
+    restart: unless-stopped
