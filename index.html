@@ -75,7 +75,7 @@
   #textSend textarea {
     flex: 1; background: #1d2238; border: 1px solid #2a3052; color: #e8eaf2;
     border-radius: 10px; padding: 10px 12px; font-size: 13px; font-family: inherit;
-    resize: vertical; min-height: 66px; outline: none;
+    resize: none; min-height: 66px; max-height: 300px; overflow-y: auto; outline: none;
   }
   #textSend textarea:focus { border-color: #6366f1; }
   #textSend .send {
@@ -111,7 +111,8 @@
     color: #e8eaf2;
     word-break: break-word;
     cursor: text;
-    overflow: hidden;
+    overflow-y: auto;
+    max-height: 260px;
   }
   .clip .clip-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 
@@ -275,7 +276,8 @@ async function refreshTexts() {
       ta.value = t.text;                 // 纯文本赋值，绝不渲染
       box.appendChild(item);             // 先插入 DOM，scrollHeight 才有有效值
       ta.style.height = 'auto';
-      ta.style.height = ta.scrollHeight + 'px';  // 自动撑高，无滚动条
+      const maxH = 260;
+      ta.style.height = Math.min(ta.scrollHeight, maxH) + 'px';
     });
     window.scrollTo(0, sy);              // 恢复滚动位置，页面不跳
   } catch (e) {}
@@ -327,12 +329,17 @@ async function sendText() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text, device: who() })
   });
-  if (r.ok) { el.value = ''; refreshTexts(); }
+  if (r.ok) { el.value = ''; el.style.height = 'auto'; refreshTexts(); }
   else toast('发送失败');
 }
 $('#sendBtn').onclick = sendText;
 $('#textInput').addEventListener('keydown', e => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendText();
+});
+// 输入时自动撑高，最多到 max-height 后出现滚动条
+$('#textInput').addEventListener('input', function() {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 300) + 'px';
 });
 
 /* ---------- 上传（XHR 才有上传进度） ---------- */
