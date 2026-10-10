@@ -284,6 +284,8 @@ async function refreshTexts() {
 }
 
 async function delText(i) {
+  const preview = textsCache[i].text.replace(/\s+/g, ' ').slice(0, 30);
+  if (!confirm('删除这条消息？\n\n' + preview + (textsCache[i].text.length > 30 ? '…' : ''))) return;
   await fetch('/api/text?id=' + encodeURIComponent(textsCache[i].id), { method: 'DELETE' });
   refreshTexts();
 }
