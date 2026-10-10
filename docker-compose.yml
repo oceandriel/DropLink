@@ -1,12 +1,17 @@
+# LanShare 局域网传输
+#
+# 用法（安装时自己输入端口）：
+#   Windows PowerShell:  $env:PORT=8080; docker compose up -d --build
+#   Linux / macOS:       PORT=8080 docker compose up -d --build
+#   或者直接改下面 ports 左边的 "443"
 services:
   lanshare:
-    image: python:3.12-slim
+    build: .
+    image: lanshare:latest
     container_name: lanshare
     restart: unless-stopped
-    working_dir: /app
-    volumes:
-      - .:/app
     ports:
-      - "443:443"
-    command: python server.py
-    restart: unless-stopped
+      - "${PORT:-443}:443"     # 左边是宿主机端口 = 你安装时输入的端口，右边 443 是容器内固定端口
+    volumes:
+      - ./uploads:/app/uploads # 上传的文件存宿主机，容器重建不丢
+      - ./data:/app/data       # 文本剪贴板数据库

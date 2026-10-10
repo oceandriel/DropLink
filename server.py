@@ -27,7 +27,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # ========== 配置常量 ==========
-PORT = 443                                              # 监听端口（HTTPS 标准端口，浏览器默认省略）
+PORT = int(os.environ.get("PORT", "443"))               # 监听端口，可用环境变量 PORT 覆盖（Docker 部署用），默认 443
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))   # 项目根目录（server.py 所在目录）
 UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")          # 收到的文件都存这里
 DATA_DIR = os.path.join(BASE_DIR, "data")

@@ -96,6 +96,71 @@ python server.py
 
 ---
 
+## 🐳 Docker 部署
+
+### 方式零：直接用 GitHub 自动构建的镜像（推荐，无需本地构建）
+
+仓库推送 main 分支后，GitHub Actions 会自动构建并发布到 ghcr.io（amd64 + arm64 双架构）。任何机器上一条命令即可运行，端口自己输：
+
+```bash
+docker run -d --name lanshare -p 8080:443 \
+  -v lanshare-uploads:/app/uploads \
+  -v lanshare-data:/app/data \
+  ghcr.io/oceandriel/localareanetwork
+```
+
+- `-p 8080:443`：左边的 `8080` 就是你自己输入的对外端口，右边 `443` 是容器内固定端口
+- 访问 `http://<本机IP>:8080`
+- 访问不了就先 `docker pull ghcr.io/oceandriel/localareanetwork` 拉一下（首次发布默认是私有包，需在 GitHub 仓库的 Packages 设置里改为 Public，或 `docker login ghcr.io` 登录后拉取）
+
+### 本地构建镜像
+
+```bash
+docker build -t lanshare .
+```
+
+### 方式一：docker run（端口自己输）
+
+```bash
+docker run -d --name lanshare -p 8080:443 lanshare
+```
+
+- `-p 8080:443`：左边的 `8080` 就是你自己输入的对外端口，换成任意空闲端口都行；右边 `443` 是容器内固定端口
+- 访问 `http://<本机IP>:8080`
+
+数据持久化（推荐，容器删了文件也不丢）：
+
+```bash
+docker run -d --name lanshare -p 8080:443 \
+  -v lanshare-uploads:/app/uploads \
+  -v lanshare-data:/app/data \
+  lanshare
+```
+
+### 方式二：docker compose（推荐）
+
+端口用环境变量 `PORT` 输入：
+
+```bash
+# Linux / macOS
+PORT=8080 docker compose up -d --build
+
+# Windows PowerShell
+$env:PORT=8080; docker compose up -d --build
+```
+
+也可以直接编辑 [docker-compose.yml](file:///c:/Users/ocean/Documents/GitHub/LocalAreaNetwork/docker-compose.yml) 里 `ports` 左边的 `"443"`。
+
+### 进阶：改容器内端口
+
+一般不需要——对外端口靠 `-p` 映射决定。如果确实要改容器内监听端口：
+
+```bash
+docker run -d --name lanshare -p 8080:8080 -e PORT=8080 lanshare
+```
+
+---
+
 ## 📡 API 接口
 
 所有接口统一返回 JSON 格式：`{"ok": true, ...}` 或 `{"ok": false, "error": "..."}`。
@@ -269,7 +334,7 @@ python server.py
 
 | 常量 | 默认 | 说明 |
 |------|------|------|
-| `PORT` | `443` | 监听端口 |
+| `PORT` | `443` | 监听端口，也可用环境变量 `PORT` 覆盖（Docker 部署用） |
 | `MAX_TEXTS` | `100` | 文本剪贴板最多保留条数 |
 | `MAX_FILE_SIZE` | `2 * 1024**3` (2GB) | 单文件上传上限 |
 | `MAX_TEXT_SIZE` | `1024 * 1024` (1MB) | 单条文本上限 |
