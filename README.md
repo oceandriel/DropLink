@@ -108,15 +108,21 @@ python server.py
 仓库推送 main 分支后，GitHub Actions 会自动构建并发布到 ghcr.io（amd64 + arm64 双架构）。任何机器上一条命令即可运行，端口自己输：
 
 ```bash
-docker run -d --name lanshare -p 8080:443 \
+docker run -d -p 8080:443 ghcr.io/oceandriel/localareanetwork
+```
+
+- `-p 8080:443`：左边 `8080` 换成你自己想用的端口，右边 `443` 是容器内固定端口
+- 访问 `http://<本机IP>:8080`
+- 上传的文件和文本存在容器数据卷里，容器重启不丢。删除容器重装还想保留数据的话，用命名卷：
+
+```bash
+docker run -d -p 8080:443 \
   -v lanshare-uploads:/app/uploads \
   -v lanshare-data:/app/data \
   ghcr.io/oceandriel/localareanetwork
 ```
 
-- `-p 8080:443`：左边的 `8080` 就是你自己输入的对外端口，右边 `443` 是容器内固定端口
-- 访问 `http://<本机IP>:8080`
-- 访问不了就先 `docker pull ghcr.io/oceandriel/localareanetwork` 拉一下（首次发布默认是私有包，需在 GitHub 仓库的 Packages 设置里改为 Public，或 `docker login ghcr.io` 登录后拉取）
+- 报 unauthorized 拉不动？首次发布默认是**私有包**，到 GitHub 个人页 → Your packages → 本镜像 → Package settings 改为 Public；或先 `docker login ghcr.io`（PAT 勾选 `read:packages`）再拉
 
 ### 本地构建镜像
 
