@@ -12,10 +12,11 @@
 |------|------|
 | 📁 文件传输 | 拖拽上传、点击选择、**直接粘贴截图**（Ctrl+V），多文件并发，带进度条 |
 | ⬇️ 文件下载 | 列表显示所有已上传文件，点击下载，中文文件名正确编码 |
-| 🗑️ 文件管理 | 重名自动加 (1)(2) 不覆盖，支持删除 |
+| 🗑️ 文件管理 | 重名自动加 (1)(2) 不覆盖，文件/文本删除前弹窗确认，防误删 |
 | 📋 文本剪贴板 | 多设备实时同步的共享文字板，发链接、发代码片段、发笔记都方便 |
 | 👥 设备标识 | 前端可设置昵称，每条文本显示"昵称 (IP)"，知道是谁发的 |
 | 🔄 自动同步 | 前端 3 秒轮询，任意设备上传/发送后所有设备自动刷新 |
+| 🐳 Docker 部署 | 官方镜像 ghcr.io 双架构（amd64/arm64），GitHub Actions 推送自动构建，端口自己输 |
 | 🌐 双栈监听 | 同时支持 IPv4 和 IPv6，自动清理 IPv6-mapped 地址为人类可读格式 |
 | 🔒 零依赖 | 仅用 Python 3 标准库，不需要 pip install |
 
@@ -40,15 +41,19 @@
 
 ```
 LocalAreaNetwork/
-├── server.py              # 后端服务器（HTTP + SQLite，核心逻辑全在这里）
-├── index.html             # 前端单页（CSS/JS 全内联，后端直接 serve）
-├── 启动传文件.bat          # Windows 一键启动脚本
-├── README.md              # 本文档
+├── server.py                        # 后端服务器（HTTP + SQLite，核心逻辑全在这里）
+├── index.html                       # 前端单页（CSS/JS 全内联，后端直接 serve）
+├── Dockerfile                       # Docker 镜像构建文件
+├── docker-compose.yml               # compose 一键部署（端口用 PORT 环境变量输入）
+├── .github/workflows/
+│   └── docker-publish.yml           # GitHub Actions：推送 main 自动构建发布镜像到 ghcr.io
+├── 启动传文件.bat                    # Windows 一键启动脚本
+├── README.md                        # 本文档
 ├── .gitignore
-├── uploads/               # 收到的文件都存这里（运行时生成）
+├── uploads/                         # 收到的文件都存这里（运行时生成）
 │   └── .gitkeep
-└── data/                  # 运行时数据目录
-    └── texts.db           # 文本剪贴板 SQLite 数据库（首次启动自动创建）
+└── data/                            # 运行时数据目录
+    └── texts.db                     # 文本剪贴板 SQLite 数据库（首次启动自动创建）
 ```
 
 ---
@@ -330,7 +335,7 @@ docker run -d --name lanshare -p 8080:8080 -e PORT=8080 lanshare
 
 ## ⚙️ 配置
 
-所有配置都是 [server.py](file:///c:/Users/裴金康/Desktop/LocalAreaNetwork/server.py) 顶部的常量，改完重启生效：
+所有配置都是 [server.py](file:///c:/Users/ocean/Documents/GitHub/LocalAreaNetwork/server.py) 顶部的常量，改完重启生效：
 
 | 常量 | 默认 | 说明 |
 |------|------|------|
@@ -361,6 +366,7 @@ A: 局域网传输速度取决于 WiFi 速率，不是服务器瓶颈。服务�
 
 | 日期 | 变更 |
 |------|------|
+| 2026-10-10 | 删除文件/文本前增加确认弹窗；Docker 镜像化（Dockerfile + compose，端口可用环境变量自定义）；GitHub Actions 推送 main 自动构建发布镜像到 ghcr.io（amd64/arm64 双架构） |
 | 2026-09-13 | 文本存储从 JSON 迁移到 SQLite；新增自动迁移脚本；IPv6 地址清理（`::ffff:` / `::1` → 人类可读）；备注大升级 |
 | 2026-09-13 | 去掉 bat 自动开浏览器；后端添加完整中文备注 |
 | 初始版本 | 文件上传/下载 + 文本剪贴板 + 拖拽 + 粘贴截图 |
