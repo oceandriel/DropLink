@@ -113,6 +113,7 @@ docker run -d -p 8080:443 ghcr.io/oceandriel/localareanetwork
 
 - `-p 8080:443`：左边 `8080` 换成你自己想用的端口，右边 `443` 是容器内固定端口
 - 访问 `http://<本机IP>:8080`
+- 镜像默认时区 `Asia/Shanghai`，其他时区加 `-e TZ=Asia/Tokyo` 之类的覆盖
 - 上传的文件和文本存在容器数据卷里，容器重启不丢。删除容器重装还想保留数据的话，用命名卷：
 
 ```bash

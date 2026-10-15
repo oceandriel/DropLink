@@ -4,6 +4,12 @@
 #        （左边 8080 换成你自己想用的端口）
 FROM python:3.12-slim
 
+# 时区数据：slim 镜像默认只有 UTC，页面显示的时间会比北京时间慢 8 小时
+# 装上 tzdata 后用 TZ 环境变量控制（docker run -e TZ=xxx 可覆盖）
+RUN apt-get update && apt-get install -y --no-install-recommends tzdata \
+    && rm -rf /var/lib/apt/lists/*
+ENV TZ=Asia/Shanghai
+
 WORKDIR /app
 
 # 零依赖，只需拷贝两个文件
