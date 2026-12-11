@@ -3,7 +3,7 @@
 # 用法（安装时自己输入端口）：
 #   Windows PowerShell:  $env:PORT=8080; docker compose up -d --build
 #   Linux / macOS:       PORT=8080 docker compose up -d --build
-#   或者直接改下面 ports 左边的 "443"
+#   或者直接改下面 ports 左边的 "2053"
 services:
   droplink:
     build: .
@@ -11,7 +11,7 @@ services:
     container_name: droplink
     restart: unless-stopped
     ports:
-      - "${PORT:-8443}:443"     # 左边是宿主机端口 = 你安装时输入的端口，右边 443 是容器内固定端口
+      - "${PORT:-2053}:2053"   # 左边是宿主机端口 = 你安装时输入的端口，右边 2053 是容器内固定端口
     volumes:
       - ./uploads:/app/uploads # 上传的文件存宿主机，容器重建不丢
       - ./data:/app/data       # 文本剪贴板数据库

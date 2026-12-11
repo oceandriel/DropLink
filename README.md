@@ -29,7 +29,7 @@
 - **后端**：Python 3 + `http.server`（ThreadingHTTPServer，自带多线程）
 - **存储**：SQLite3（Python 内置）存文本剪贴板；文件直接存磁盘
 - **前端**：原生 HTML/CSS/JS，单文件 `index.html`，无构建、无框架
-- **协议**：纯 HTTP（端口 443，浏览器默认省略）
+- **协议**：纯 HTTP，默认端口 `2053`
 
 **关键设计选择：**
 
@@ -70,16 +70,16 @@ DropLink/
 ### 启动
 
 ```bash
-docker run -d --name droplink --restart unless-stopped -p 8080:443 ghcr.io/oceandriel/droplink
+docker run -d --name droplink --restart unless-stopped -p 2053:2053 ghcr.io/oceandriel/droplink
 ```
 
-- `-p 8080:443`：左边 `8080` 换成你想使用的端口，右边 `443` 是容器内固定端口
+- `-p 2053:2053`：左边 `2053` 换成你想使用的端口，右边 `2053` 是容器内固定端口
 - `--restart unless-stopped`：Docker 或宿主机重启后自动启动服务
 - 镜像支持 amd64 和 arm64，默认时区为 `Asia/Shanghai`
 
 ### 访问
 
-浏览器打开 `http://<服务器IP或域名>:8080`。局域网使用时选择电脑的局域网 IP；部署到服务器时使用服务器 IP 或域名。其他设备不要使用 localhost 或 127.0.0.1，那只会访问它们自己。
+浏览器打开 `http://<服务器IP或域名>:2053`。局域网使用时选择电脑的局域网 IP；部署到服务器时使用服务器 IP 或域名。其他设备不要使用 localhost 或 127.0.0.1，那只会访问它们自己。
 
 ### 查看日志
 
@@ -103,16 +103,16 @@ docker start droplink
 仓库推送 main 分支后，GitHub Actions 会自动构建并发布到 ghcr.io（amd64 + arm64 双架构）。任何机器上一条命令即可运行，端口自己输：
 
 ```bash
-docker run -d -p 8080:443 ghcr.io/oceandriel/droplink
+docker run -d -p 2053:2053 ghcr.io/oceandriel/droplink
 ```
 
-- `-p 8080:443`：左边 `8080` 换成你自己想用的端口，右边 `443` 是容器内固定端口
-- 访问 `http://<服务器IP或域名>:8080`
+- `-p 2053:2053`：左边 `2053` 换成你自己想用的端口，右边 `2053` 是容器内固定端口
+- 访问 `http://<服务器IP或域名>:2053`
 - 镜像默认时区 `Asia/Shanghai`，其他时区加 `-e TZ=Asia/Tokyo` 之类的覆盖
 - 上传的文件和文本存在容器数据卷里，容器重启不丢。删除容器重装还想保留数据的话，用命名卷：
 
 ```bash
-docker run -d -p 8080:443 \
+docker run -d -p 2053:2053 \
   -v droplink-uploads:/app/uploads \
   -v droplink-data:/app/data \
   ghcr.io/oceandriel/droplink
@@ -129,16 +129,16 @@ docker build -t droplink .
 ### 方式一：docker run（端口自己输）
 
 ```bash
-docker run -d --name droplink -p 8080:443 droplink
+docker run -d --name droplink -p 2053:2053 droplink
 ```
 
-- `-p 8080:443`：左边的 `8080` 就是你自己输入的对外端口，换成任意空闲端口都行；右边 `443` 是容器内固定端口
-- 访问 `http://<服务器IP或域名>:8080`
+- `-p 2053:2053`：左边的 `2053` 就是你自己输入的对外端口，换成任意空闲端口都行；右边 `2053` 是容器内固定端口
+- 访问 `http://<服务器IP或域名>:2053`
 
 数据持久化（推荐，容器删了文件也不丢）：
 
 ```bash
-docker run -d --name droplink -p 8080:443 \
+docker run -d --name droplink -p 2053:2053 \
   -v droplink-uploads:/app/uploads \
   -v droplink-data:/app/data \
   droplink
@@ -156,7 +156,7 @@ PORT=8080 docker compose up -d --build
 $env:PORT=8080; docker compose up -d --build
 ```
 
-也可以直接编辑 [docker-compose.yml](docker-compose.yml) 里 `ports` 左边的 `"443"`。
+也可以直接编辑 [docker-compose.yml](docker-compose.yml) 里 `ports` 左边的 `"2053"`。
 
 ### 进阶：改容器内端口
 
@@ -329,7 +329,7 @@ docker run -d --name droplink -p 8080:8080 -e PORT=8080 droplink
 
 | 常量 | 默认 | 说明 |
 |------|------|------|
-| `PORT` | `443` | 监听端口，也可用环境变量 `PORT` 覆盖（Docker 部署用） |
+| `PORT` | `2053` | 监听端口，也可用环境变量 `PORT` 覆盖（Docker 部署用） |
 | `MAX_TEXTS` | `100` | 文本剪贴板最多保留条数 |
 | `MAX_FILE_SIZE` | `2 * 1024**3` (2GB) | 单文件上传上限 |
 | `MAX_TEXT_SIZE` | `1024 * 1024` (1MB) | 单条文本上限 |
@@ -345,7 +345,7 @@ A: 确认访问的是服务所在机器的 IP 或域名及正确端口，不是 
 A: 直接运行镜像时执行 `docker logs -f droplink`；使用 Compose 时执行 `docker compose logs -f`。
 
 **Q: 端口被占用？**
-A: 将 `-p 8080:443` 左边的 `8080` 换成空闲的宿主机端口，右边容器内的 `443` 保持不变。
+A: 将 `-p 2053:2053` 左边的 `2053` 换成空闲的宿主机端口，右边容器内的 `2053` 保持不变。
 
 **Q: 上传大文件很慢？**
 A: 传输速度主要取决于设备到服务器之间的网络带宽和稳定性。服务器端直接流式写磁盘，通常不会成为瓶颈。

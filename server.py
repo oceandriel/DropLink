@@ -5,7 +5,7 @@ DropLink：局域网文件传输 + 文本剪贴板服务器（零依赖，仅 Py
 用法:
     python server.py
 然后同一局域网（WiFi）下的手机/电脑浏览器访问:
-    http://<本机IP>:443
+    http://<本机IP>:2053
 
 设计要点:
   1. 文件上传走「原始二进制 body + X-Filename 头」，
@@ -27,7 +27,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # ========== 配置常量 ==========
-PORT = int(os.environ.get("PORT", "443"))               # 监听端口，可用环境变量 PORT 覆盖（Docker 部署用），默认 443
+PORT = int(os.environ.get("PORT", "2053"))               # 监听端口，可用环境变量 PORT 覆盖（Docker 部署用），默认 2053
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))   # 项目根目录（server.py 所在目录）
 UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")          # 收到的文件都存这里
 DATA_DIR = os.path.join(BASE_DIR, "data")
@@ -427,7 +427,7 @@ def lan_ips():
 
 
 def _url_host(ip):
-    """IPv6 地址放进 URL 需要方括号，http://[::1]:443 这样"""
+    """IPv6 地址放进 URL 需要方括号，http://[::1]:2053 这样"""
     return "[%s]" % ip if ":" in ip else ip
 
 
