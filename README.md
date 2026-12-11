@@ -49,7 +49,6 @@ DropLink/
 ├── docker-compose.yml               # compose 一键部署（端口用 PORT 环境变量输入）
 ├── .github/workflows/
 │   └── docker-publish.yml           # GitHub Actions：推送 main 自动构建发布镜像到 ghcr.io
-├── 启动传文件.bat                    # Windows 一键启动脚本
 ├── README.md                        # 本文档
 ├── .gitignore
 ├── uploads/                         # 收到的文件都存这里（运行时生成）
@@ -64,43 +63,36 @@ DropLink/
 
 ### 前提
 
-- Python 3.8+（推荐 3.10+，3.13 也没问题）
+- 已安装 Docker（Windows / macOS 可使用 Docker Desktop，Linux 可安装 Docker Engine）
 - 一台运行服务的电脑或服务器
 - 其他设备能够通过 IP 或域名及对应端口访问该服务（同一局域网是最简单的使用场景）
 
 ### 启动
 
-**方式一：Windows 双击**
-```
-双击 启动传文件.bat
-```
-
-**方式二：命令行**
 ```bash
-python server.py
+docker run -d --name droplink --restart unless-stopped -p 8080:443 ghcr.io/oceandriel/droplink
 ```
 
-启动后控制台会打印所有可访问地址，例如：
-```
-==============================================
-  DropLink 已启动
-==============================================
-  http://192.168.1.5:443
-  http://192.168.1.6:443
-----------------------------------------------
-  在能访问该服务的设备上，用浏览器打开对应地址即可
-  收到的文件在 uploads/ ，文本在 data/texts.db
-  Ctrl+C 停止服务
-==============================================
-```
+- `-p 8080:443`：左边 `8080` 换成你想使用的端口，右边 `443` 是容器内固定端口
+- `--restart unless-stopped`：Docker 或宿主机重启后自动启动服务
+- 镜像支持 amd64 和 arm64，默认时区为 `Asia/Shanghai`
 
 ### 访问
 
-其他设备用浏览器打开控制台显示的可访问地址。局域网使用时选择电脑的局域网 IP（如 `http://192.168.1.5:443`）；部署到服务器时则使用服务器 IP 或域名。其他设备不要使用 localhost 或 127.0.0.1，那只会访问它们自己。
+浏览器打开 `http://<服务器IP或域名>:8080`。局域网使用时选择电脑的局域网 IP；部署到服务器时使用服务器 IP 或域名。其他设备不要使用 localhost 或 127.0.0.1，那只会访问它们自己。
 
-### 停止
+### 查看日志
 
-控制台按 `Ctrl+C`。
+```bash
+docker logs -f droplink
+```
+
+### 停止与重新启动
+
+```bash
+docker stop droplink
+docker start droplink
+```
 
 ---
 
@@ -333,7 +325,7 @@ docker run -d --name droplink -p 8080:8080 -e PORT=8080 droplink
 
 ## ⚙️ 配置
 
-所有配置都是 [server.py](server.py) 顶部的常量，改完重启生效：
+配置常量位于 [server.py](server.py) 顶部。Docker 部署时可通过环境变量覆盖端口；修改其他常量后需要重新构建镜像并重建容器：
 
 | 常量 | 默认 | 说明 |
 |------|------|------|
@@ -349,11 +341,11 @@ docker run -d --name droplink -p 8080:8080 -e PORT=8080 droplink
 **Q: 其他设备打不开页面？**
 A: 确认访问的是服务所在机器的 IP 或域名及正确端口，不是 localhost；再检查防火墙、端口映射和云服务器安全组。局域网内还需确认设备之间可以互访，公司或学校的 WiFi 可能启用了客户端隔离。
 
-**Q: 控制台启动地址为空？**
-A: 执行 `ipconfig` 查看本机 IPv4 地址，手动访问。
+**Q: 如何查看运行日志？**
+A: 直接运行镜像时执行 `docker logs -f droplink`；使用 Compose 时执行 `docker compose logs -f`。
 
 **Q: 端口被占用？**
-A: 改 `PORT` 常量，或执行 `netstat -ano | findstr :443` 找到占用进程后结束。
+A: 将 `-p 8080:443` 左边的 `8080` 换成空闲的宿主机端口，右边容器内的 `443` 保持不变。
 
 **Q: 上传大文件很慢？**
 A: 传输速度主要取决于设备到服务器之间的网络带宽和稳定性。服务器端直接流式写磁盘，通常不会成为瓶颈。
