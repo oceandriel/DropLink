@@ -1,4 +1,4 @@
-# LanShare · 局域网文件传输 + 文本剪贴板
+# DropLink · 局域网文件传输 + 文本剪贴板
 
 > 零依赖、单文件、一个端口搞定局域网内多设备的文件互传和文字共享。
 
@@ -40,7 +40,7 @@
 ## 📂 目录结构
 
 ```
-LocalAreaNetwork/
+DropLink/
 ├── server.py                        # 后端服务器（HTTP + SQLite，核心逻辑全在这里）
 ├── index.html                       # 前端单页（CSS/JS 全内联，后端直接 serve）
 ├── Dockerfile                       # Docker 镜像构建文件
@@ -108,7 +108,7 @@ python server.py
 仓库推送 main 分支后，GitHub Actions 会自动构建并发布到 ghcr.io（amd64 + arm64 双架构）。任何机器上一条命令即可运行，端口自己输：
 
 ```bash
-docker run -d -p 8080:443 ghcr.io/oceandriel/localareanetwork
+docker run -d -p 8080:443 ghcr.io/oceandriel/droplink
 ```
 
 - `-p 8080:443`：左边 `8080` 换成你自己想用的端口，右边 `443` 是容器内固定端口
@@ -118,9 +118,9 @@ docker run -d -p 8080:443 ghcr.io/oceandriel/localareanetwork
 
 ```bash
 docker run -d -p 8080:443 \
-  -v lanshare-uploads:/app/uploads \
-  -v lanshare-data:/app/data \
-  ghcr.io/oceandriel/localareanetwork
+  -v droplink-uploads:/app/uploads \
+  -v droplink-data:/app/data \
+  ghcr.io/oceandriel/droplink
 ```
 
 - 报 unauthorized 拉不动？首次发布默认是**私有包**，到 GitHub 个人页 → Your packages → 本镜像 → Package settings 改为 Public；或先 `docker login ghcr.io`（PAT 勾选 `read:packages`）再拉
@@ -128,13 +128,13 @@ docker run -d -p 8080:443 \
 ### 本地构建镜像
 
 ```bash
-docker build -t lanshare .
+docker build -t droplink .
 ```
 
 ### 方式一：docker run（端口自己输）
 
 ```bash
-docker run -d --name lanshare -p 8080:443 lanshare
+docker run -d --name droplink -p 8080:443 droplink
 ```
 
 - `-p 8080:443`：左边的 `8080` 就是你自己输入的对外端口，换成任意空闲端口都行；右边 `443` 是容器内固定端口
@@ -143,10 +143,10 @@ docker run -d --name lanshare -p 8080:443 lanshare
 数据持久化（推荐，容器删了文件也不丢）：
 
 ```bash
-docker run -d --name lanshare -p 8080:443 \
-  -v lanshare-uploads:/app/uploads \
-  -v lanshare-data:/app/data \
-  lanshare
+docker run -d --name droplink -p 8080:443 \
+  -v droplink-uploads:/app/uploads \
+  -v droplink-data:/app/data \
+  droplink
 ```
 
 ### 方式二：docker compose（推荐）
@@ -161,14 +161,14 @@ PORT=8080 docker compose up -d --build
 $env:PORT=8080; docker compose up -d --build
 ```
 
-也可以直接编辑 [docker-compose.yml](file:///c:/Users/ocean/Documents/GitHub/LocalAreaNetwork/docker-compose.yml) 里 `ports` 左边的 `"443"`。
+也可以直接编辑 [docker-compose.yml](docker-compose.yml) 里 `ports` 左边的 `"443"`。
 
 ### 进阶：改容器内端口
 
 一般不需要——对外端口靠 `-p` 映射决定。如果确实要改容器内监听端口：
 
 ```bash
-docker run -d --name lanshare -p 8080:8080 -e PORT=8080 lanshare
+docker run -d --name droplink -p 8080:8080 -e PORT=8080 droplink
 ```
 
 ---
@@ -330,7 +330,7 @@ docker run -d --name lanshare -p 8080:8080 -e PORT=8080 lanshare
 
 ## ⚙️ 配置
 
-所有配置都是 [server.py](file:///c:/Users/ocean/Documents/GitHub/LocalAreaNetwork/server.py) 顶部的常量，改完重启生效：
+所有配置都是 [server.py](server.py) 顶部的常量，改完重启生效：
 
 | 常量 | 默认 | 说明 |
 |------|------|------|

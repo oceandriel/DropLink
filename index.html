@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>局域网传输</title>
+<title>DropLink</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -129,7 +129,7 @@
 <div class="wrap">
   <header>
     <span class="dot"></span>
-    <h1>局域网传输</h1>
+    <h1>DropLink</h1>
     <input id="nickname" placeholder="我的名字" maxlength="12" title="发送文本时显示的名字">
   </header>
 
@@ -421,7 +421,7 @@ document.addEventListener('paste', e => {
 /* ---------- 轮询同步（每 3 秒，多设备共享的关键） ---------- */
 refreshFiles(); refreshTexts();
 setInterval(() => { refreshFiles(); refreshTexts(); }, 3000);
-$('#addr').textContent = 'LAN Share · ' + location.host;
+$('#addr').textContent = 'DropLink · ' + location.host;
 </script>
 </body>
 </html>

@@ -1,6 +1,6 @@
-# LanShare 局域网传输镜像
-# 构建:  docker build -t lanshare .
-# 运行:  docker run -d --name lanshare -p 8080:443 lanshare
+# DropLink 局域网传输镜像
+# 构建:  docker build -t droplink .
+# 运行:  docker run -d --name droplink -p 8080:443 droplink
 #        （左边 8080 换成你自己想用的端口）
 FROM python:3.12-slim
 

@@ -1,6 +1,6 @@
 # 推送到 main 分支（或打 v* 标签）时自动构建 Docker 镜像并发布到 ghcr.io
 # 发布后任何机器都可以直接：
-#   docker run -d --name lanshare -p 8080:443 ghcr.io/oceandriel/localareanetwork
+#   docker run -d --name droplink -p 8080:443 ghcr.io/oceandriel/droplink
 name: Build and Publish Docker Image
 
 on:

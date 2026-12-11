@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-局域网文件传输 + 文本剪贴板服务器（零依赖，仅 Python 标准库）
+DropLink：局域网文件传输 + 文本剪贴板服务器（零依赖，仅 Python 标准库）
 
 用法:
     python server.py
@@ -156,7 +156,7 @@ def resolve_upload_path(name):
 
 class Handler(BaseHTTPRequestHandler):
     """单文件 HTTP 处理器，全部路由写在 do_GET / do_POST / do_DELETE 里。"""
-    server_version = "LanShare/1.0"
+    server_version = "DropLink/1.0"
     protocol_version = "HTTP/1.1"  # 支持长连接，前端轮询更省 TCP 握手
 
     # ---- 通用响应工具 ----
