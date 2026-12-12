@@ -37,11 +37,25 @@
   /* ---------- 报头 Masthead ---------- */
   .masthead { text-align: center; margin-bottom: 6px; }
   .masthead .meta-top {
-    display: flex; justify-content: space-between; align-items: center;
-    font-size: 11px; letter-spacing: .18em; text-transform: uppercase;
-    color: var(--green); font-weight: 600; margin-bottom: 10px;
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    font-size: 11px; color: var(--green); font-weight: 600; margin-bottom: 10px;
   }
-  .masthead .meta-top .live { display: inline-flex; align-items: center; gap: 7px; }
+  .masthead .meta-top .live {
+    justify-self: start; display: inline-flex; align-items: center; gap: 7px;
+    letter-spacing: .18em; text-transform: uppercase;
+  }
+  /* 中间刊号：平衡左右，衬线斜体，杂志感 */
+  .masthead .meta-top .issue {
+    justify-self: center; font-family: Georgia, "Times New Roman", serif;
+    font-style: italic; font-weight: 400; color: var(--ink-soft); letter-spacing: .04em;
+  }
+  /* 台钟：等宽表格数字，秒跳不抖动；不用衬线、不拉开字距 */
+  .masthead .meta-top #clock {
+    justify-self: end;
+    font-family: "SF Mono", "Cascadia Mono", Consolas, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px; letter-spacing: .02em; color: var(--ink-soft); font-weight: 500;
+  }
   .masthead .dot {
     width: 9px; height: 9px; border-radius: 50%; background: var(--green-2);
     box-shadow: 0 0 0 3px rgba(47,125,82,.18);
@@ -200,7 +214,8 @@
   <header class="masthead">
     <div class="meta-top">
       <span class="live"><span class="dot"></span>Live · 在线</span>
-      <span id="clock" class="serif">--</span>
+      <span class="issue" id="weekday">--</span>
+      <span id="clock">--</span>
     </div>
     <h1>Drop<em>Link</em></h1>
     <div class="tagline">A local-area clipboard &amp; file exchange — 各设备共享，自动同步</div>
@@ -258,6 +273,7 @@ const $ = s => document.querySelector(s);
 function tick() {
   const d = new Date();
   const pad = n => String(n).padStart(2, '0');
+  $('#weekday').textContent = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][d.getDay()];
   $('#clock').textContent =
     d.getFullYear() + '.' + pad(d.getMonth()+1) + '.' + pad(d.getDate()) +
     '  ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
