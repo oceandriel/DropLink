@@ -23,8 +23,12 @@ import sys           # stdout 编码重配置、exit
 import threading     # 多线程锁，保护 SQLite 并发写入
 import time          # time_ns() 生成唯一 ID
 import urllib.parse  # URL 解析、文件名解码、IPv6 方括号
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+try:
+    from zoneinfo import ZoneInfo  # Python 3.9+，依赖系统 tzdata
+except Exception:  # 极端环境兜底：用固定东八区
+    ZoneInfo = None
 
 # ========== 配置常量 ==========
 PORT = int(os.environ.get("PORT", "2053"))               # 监听端口，可用环境变量 PORT 覆盖（Docker 部署用），默认 2053
@@ -35,6 +39,38 @@ TEXT_DB = os.path.join(DATA_DIR, "texts.db")            # 文本剪贴板 SQLite
 MAX_TEXTS = 100                                         # 最多保留多少条文本（超出自动删旧的）
 MAX_FILE_SIZE = 2 * 1024 ** 3                           # 单文件上限 2GB
 MAX_TEXT_SIZE = 1024 * 1024                             # 单条文本上限 1MB
+
+# ========== 时区（修复容器/跨平台时间不准） ==========
+# 不依赖 libc 是否 honour TZ 环境变量：直接用 zoneinfo 取时区对象，
+# 所有时间格式化都走它，Docker / Windows / Linux 表现一致。
+TZ = os.environ.get("TZ", "Asia/Shanghai")
+try:
+    time.tzset()  # 让 C 库的 localtime 也同步（部分平台需要显式调用）
+except Exception:
+    pass
+
+def _get_tz():
+    if ZoneInfo is not None:
+        for name in (TZ, "Asia/Shanghai"):
+            try:
+                return ZoneInfo(name)
+            except Exception:
+                continue
+    return timezone(timedelta(hours=8))  # 兜底：固定东八区（上海无夏令时）
+
+_tz = _get_tz()
+
+def _now():
+    """当前时间（带时区）"""
+    return datetime.now(_tz)
+
+def _fmt_time(dt):
+    """文本条目时间：月-日 时:分:秒"""
+    return dt.strftime("%m-%d %H:%M:%S")
+
+def _fmt_file_time(ts):
+    """文件 mtime 时间戳 → 月-日 时:分"""
+    return datetime.fromtimestamp(ts, _tz).strftime("%m-%d %H:%M")
 
 # ========== 全局状态 ==========
 _lock = threading.Lock()  # SQLite 读写锁 —— ThreadingHTTPServer 每请求一个线程，
@@ -257,7 +293,7 @@ class Handler(BaseHTTPRequestHandler):
                     items.append({
                         "name": name,
                         "size": st.st_size,
-                        "mtime": datetime.fromtimestamp(st.st_mtime).strftime("%m-%d %H:%M"),
+                        "mtime": _fmt_file_time(st.st_mtime),
                     })
             items.sort(key=lambda x: x["name"])
             self._json({"ok": True, "files": items})
@@ -334,7 +370,7 @@ class Handler(BaseHTTPRequestHandler):
                 "id": str(time.time_ns()),                          # 纳秒时间戳当唯一 ID
                 "text": text,
                 "device": device,
-                "time": datetime.now().strftime("%m-%d %H:%M:%S"),  # 便于前端显示，不排序
+                "time": _fmt_time(_now()),                         # 便于前端显示，不排序
             }
             add_text(entry)
             print("[文本] %s: %s" % (device, text[:30]))
@@ -483,6 +519,7 @@ def main():
     print("-" * 46)
     print("  同一 WiFi 下的设备浏览器打开上面任意地址即可")
     print("  收到的文件在 uploads/ ，文本在 data/texts.db")
+    print("  当前时区: %s  服务器时间: %s" % (TZ, _fmt_time(_now())))
     print("  Ctrl+C 停止服务")
     print("=" * 46)
 

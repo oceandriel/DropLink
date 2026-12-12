@@ -1,0 +1,11 @@
+# 构建镜像时排除这些，避免把用户数据/仓库元信息打进镜像
+.git
+.gitignore
+.github
+*.md
+uploads/
+data/
+__pycache__/
+*.pyc
+.venv/
+venv/

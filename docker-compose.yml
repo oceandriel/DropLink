@@ -12,6 +12,8 @@ services:
     restart: unless-stopped
     ports:
       - "${PORT:-2053}:2053"   # 左边是宿主机端口 = 你安装时输入的端口，右边 2053 是容器内固定端口
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}   # 容器时区，决定页面显示的时间；可按需覆盖
     volumes:
       - ./uploads:/app/uploads # 上传的文件存宿主机，容器重建不丢
       - ./data:/app/data       # 文本剪贴板数据库
